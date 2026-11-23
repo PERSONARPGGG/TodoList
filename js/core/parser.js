@@ -1,181 +1,233 @@
 /**
- * NLP Fast Parser (pure function — no storage, no DOM).
- * Korean / English quick-entry text → { title, time (ISO), isDaily }.
+ * Natural-language quick entry (pure function — no storage, no DOM, no network).
+ *
+ * Pipeline (each stage lives in core/nlp/ and can be tested on its own):
+ *   normalize → extract (facts) → resolve (calendar) → validate → structured result
+ *
+ *   numerals.js  Korean numerals → digits        ("세 시간 뒤" → "3시간 뒤")
+ *   lexicon.js   vocabulary tables + rules version
+ *   extract.js   text → facts (dates, clocks, repeat, exclusions) with source text
+ *   resolve.js   facts + now → concrete occurrences, or "ask the user"
+ *
+ * Legacy fields { title, time (ISO), isDaily, needsClarification } are preserved; the richer
+ * fields (occurrences, repeat, entities, validation) are additive.
  */
-import { HOUR, MINUTE } from '../config.js';
-import { isSameDay } from '../utils.js';
+import { normalizeNumerals } from './nlp/numerals.js';
+import { NLP_SCHEMA_VERSION, NLP_RULES_VERSION, COMMAND_SUFFIX_RE } from './nlp/lexicon.js';
+import {
+    createScanner, createFacts, extractExclusions, extractRepeat, extractRelative,
+    extractAbsoluteDates, extractWeekdays, extractRelativeDayWords, extractVagueCalendar, extractClocks,
+    extractYearWords, extractSpan, extractPeriodOnly
+} from './nlp/extract.js';
+import { resolveSchedule } from './nlp/resolve.js';
+import { toRepeatAt } from './recurrence.js';
 
-/**
- * Parses natural language input (Korean/English) into task title, target ISO time, and isDaily flag.
- * - "매일 08:00 아침 브리핑" -> { title: "아침 브리핑", isDaily: true, time: next 08:00 }
- * - "30분 뒤 코드 검토" / "+30m review" / "in 30 min review" -> +30 minutes
- * - "1시간 30분 뒤 운동" / "1h 30m workout" -> +90 minutes
- * - "내일 14:00 회의" / "tomorrow 3pm call" / "오후 3시 미팅" -> absolute time
- * Bare numbers ("Review 3 PRs", "2026 계획") are never treated as times.
- */
-export function parseQuickInput(text, now = new Date()) {
-    // Pad with spaces so every token has a whitespace boundary on both sides.
-    let s = ` ${String(text).trim().replace(/\s+/g, ' ')} `;
-    const take = (re) => {
-        const m = s.match(re);
-        if (m) s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length);
-        return m;
-    };
+export { NLP_SCHEMA_VERSION, NLP_RULES_VERSION };
 
-    // 1. Recurrence
-    const isDaily = !!take(/(?<=\s)(?:매일|daily|everyday|every day)(?=\s)/i);
+/** Warnings that mean "we guessed" — the UI may want to show them. */
+const GUESS_CODES = new Set(['ambiguous-meridiem', 'ambiguous-next-weekday', 'weekend-assumed-saturday']);
 
-    // 2. Day offset (Korean words may be glued to the next word, e.g. "내일회의")
-    let dayOffset = 0;
-    if (take(/(?<=\s)(?:모레|day after tomorrow)(?=\s)/i) || take(/(?<=\s)모레/)) dayOffset = 2;
-    else if (take(/(?<=\s)(?:내일|tomorrow|tmrw?)(?=\s)/i) || take(/(?<=\s)내일/)) dayOffset = 1;
-    else take(/(?<=\s)(?:오늘|today)(?=\s)/i);
-
-    // 3. Calendar phrases (week/month/day). Keep these separate from offsets
-    // so "next Monday" resolves to the calendar week the user meant.
-    let calendarDate = null;
-    let calendarNeedsClarification = false;
-    let weekday = null;
-    const weekdayMap = {
-        '일요일': 0, '일': 0, sunday: 0, sun: 0,
-        '월요일': 1, '월': 1, monday: 1, mon: 1,
-        '화요일': 2, '화': 2, tuesday: 2, tue: 2, tues: 2,
-        '수요일': 3, '수': 3, wednesday: 3, wed: 3,
-        '목요일': 4, '목': 4, thursday: 4, thu: 4, thurs: 4,
-        '금요일': 5, '금': 5, friday: 5, fri: 5,
-        '토요일': 6, '토': 6, saturday: 6, sat: 6
-    };
-    const weekPhrase = take(/(?<=\s)(다음주|이번주|next\s+week|this\s+week)(?=\s)/i);
-    const weekdayPhrase = take(/(?<=\s)(일요일|월요일|화요일|수요일|목요일|금요일|토요일|일|월|화|수|목|금|토|sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)(?=\s)/i);
-    if (weekdayPhrase) weekday = weekdayMap[weekdayPhrase[1].toLowerCase()];
-
-    const monthDay = take(/(?<=\s)(\d{1,2})월\s*(\d{1,2})일(?=\s)/);
-    const monthPhrase = !monthDay && take(/(?<=\s)(다음달|이번달|next\s+month|this\s+month|\d{1,2}월|january|february|march|april|may|june|july|august|september|october|november|december)(?=\s)/i);
-    if (monthDay) {
-        const month = Number(monthDay[1]);
-        const day = Number(monthDay[2]);
-        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-            calendarDate = new Date(now);
-            calendarDate.setMonth(month - 1, day);
-            if (calendarDate < now) calendarDate.setFullYear(calendarDate.getFullYear() + 1);
-        }
-    } else if (monthPhrase && !weekdayPhrase) {
-        calendarNeedsClarification = true;
-    }
-
-    // "next week" without a concrete weekday/date is intentionally ambiguous.
-    if (weekPhrase && !weekdayPhrase) calendarNeedsClarification = true;
-
-    // 4. Relative offsets
-    let relativeMs = null;
-    const toMs = (h, m) => (parseInt(h || '0', 10) * HOUR) + (parseInt(m || '0', 10) * MINUTE);
-    const koRel = take(/(?<=\s)(?:(\d+)\s*시간(?:\s*(\d+)\s*분)?|(\d+)\s*분)\s*(?:뒤|후)(?:에)?(?=\s)/);
-    if (koRel) {
-        relativeMs = toMs(koRel[1], koRel[2] || koRel[3]);
-    } else {
-        const H = '(?:h|hrs?|hours?)';
-        const M = '(?:m|mins?|minutes?)';
-        const enRel = take(new RegExp(
-            `(?<=\\s)(?:in\\s+)?\\+?(?:(\\d+)\\s*${H}(?:\\s*(\\d+)\\s*${M})?|(\\d+)\\s*${M})(?:\\s+(?:later|from now))?(?=\\s)`, 'i'
-        ));
-        if (enRel) relativeMs = toMs(enRel[1], enRel[2] || enRel[3]);
-    }
-
-    // 5. Absolute clock time (only when no relative offset)
-    let clock = null; // { hour, minute, explicitMeridiem }
-    if (relativeMs === null) {
-        const applyMeridiem = (hour, mer) => {
-            if (!mer) return hour;
-            const pm = /^(오후|pm)$/i.test(mer);
-            if (hour === 12) return pm ? 12 : 0;
-            return pm ? hour + 12 : hour;
-        };
-
-        const en = take(/(?<=\s)(\d{1,2})(?::([0-5]\d))?\s*(am|pm)(?=\s)/i);
-        const hhmm = !en && take(/(?<=\s)(오전|오후)?\s*([01]?\d|2[0-3]):([0-5]\d)(?:에)?(?=\s)/);
-        const ko = !en && !hhmm && take(/(?<=\s)(오전|오후)?\s*(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?(?:에)?/);
-
-        if (en) {
-            const h = parseInt(en[1], 10);
-            if (h >= 1 && h <= 12) clock = { hour: applyMeridiem(h, en[3]), minute: parseInt(en[2] || '0', 10), explicit: true };
-        } else if (hhmm) {
-            const h = parseInt(hhmm[2], 10);
-            if (!hhmm[1] || h <= 12) clock = { hour: applyMeridiem(h, hhmm[1]), minute: parseInt(hhmm[3], 10), explicit: true };
-        } else if (ko) {
-            const h = parseInt(ko[2], 10);
-            const min = ko[4] ? 30 : parseInt(ko[3] || '0', 10);
-            const valid = ko[1] ? (h >= 1 && h <= 12) : h <= 24;
-            if (valid && min <= 59) {
-                clock = { hour: applyMeridiem(h % 24, ko[1]), minute: min, explicit: !!ko[1] || h > 12 || h === 0 };
-            }
-        }
-    }
-
-    // 6. Resolve target time
-    let target;
-    if (calendarNeedsClarification) {
-        const title = s.replace(/\s+/g, ' ').trim();
-        return {
-            title: cleanTitle(title) || 'Quick Objective',
-            time: null,
-            isDaily,
-            needsClarification: true,
-            clarification: 'Please provide the exact day and time for this schedule.'
-        };
-    } else if (calendarDate) {
-        target = new Date(calendarDate);
-        if (clock) target.setHours(clock.hour, clock.minute, 0, 0);
-        else target.setHours(9, 0, 0, 0);
-    } else if (weekday !== null) {
-        target = new Date(now);
-        const currentDay = target.getDay();
-        let days = (weekday - currentDay + 7) % 7;
-        if (days === 0) days = 7;
-        if (weekPhrase && /다음주|next\s+week/i.test(weekPhrase[1])) {
-            const mondayOffset = (1 - currentDay + 7) % 7;
-            days = (mondayOffset || 7) + (weekday - 1 + 7) % 7;
-        }
-        target.setDate(target.getDate() + days);
-        target.setHours(clock?.hour ?? 9, clock?.minute ?? 0, 0, 0);
-    } else if (relativeMs !== null) {
-        target = new Date(now.getTime() + relativeMs + dayOffset * 24 * HOUR);
-    } else if (clock) {
-        target = new Date(now);
-        target.setDate(target.getDate() + dayOffset);
-        target.setHours(clock.hour, clock.minute, 0, 0);
-        if (dayOffset === 0 && target <= now) {
-            // "3시 미팅" at 14:00 most likely means 15:00, not 03:00 tomorrow.
-            const pmGuess = new Date(target.getTime() + 12 * HOUR);
-            if (!clock.explicit && clock.hour < 12 && pmGuess > now && isSameDay(pmGuess, now)) {
-                target = pmGuess;
-            } else {
-                target.setDate(target.getDate() + 1);
-            }
-        }
-    } else if (dayOffset > 0) {
-        target = new Date(now);
-        target.setDate(target.getDate() + dayOffset);
-        target.setHours(9, 0, 0, 0);
-    } else if (isDaily) {
-        target = new Date(now);
-        target.setHours(8, 0, 0, 0);
-        if (target <= now) target.setDate(target.getDate() + 1);
-    } else {
-        target = new Date(now.getTime() + HOUR);
-    }
-
-    const title = cleanTitle(s.replace(/\s+/g, ' ').trim());
-    return {
-        title: title || 'Quick Objective',
-        time: target.toISOString(),
-        isDaily
-    };
+/** Stage 1: make wording uniform without changing meaning (negations are left intact). */
+export function normalizeText(text) {
+    let t = String(text ?? '').normalize('NFKC').trim();
+    t = t.replace(/[!?~…]+\s*$/g, '').replace(/\.+\s*$/g, '').replace(/;/g, ',').replace(/\.(?=\s)/g, ' ').replace(/\s+/g, ' ');
+    // "다음 주" → "다음주", "다음 달" → "다음달"
+    t = t.replace(/(이번|다음|다다음|저번|지난)\s+(주말|주|달)(?=\s|$|에|은|는|부터|까지)/g, '$1$2');
+    // "오후 1 시 에" → "오후 1시에"
+    t = t.replace(/(\d)\s+(시간|시|분|초|일)(?![가-힣])/g, '$1$2');
+    t = t.replace(/(\d\s*(?:시|분|초|일))\s+(에서|에는|에|부터|까지|마다)(?=\s|$)/g, '$1$2');
+    return normalizeNumerals(t).replace(/\s+/g, ' ').trim();
 }
 
 function cleanTitle(value) {
-    return value
-        .replace(/^(?:일정|schedule)\s*/i, '')
-        .replace(/\s+(?:일정\s*)?(?:잡아줘|잡아|등록해줘|등록|추가해줘|추가|예약해줘|예약)\s*$/i, '')
+    let t = value
+        .replace(/(?:^|\s)[,·]+(?=\s|$)/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    for (let i = 0; i < 3; i++) {
+        const stripped = t.replace(COMMAND_SUFFIX_RE, '');
+        // "알람을 맞춰줘" → "알람" (drop the object particle left behind by the command verb)
+        t = (stripped !== t ? stripped.replace(/(?<=[가-힣])[을를]$/, '') : t)
+            .replace(/^(?:그리고|및|과|와|에서|에는|에|은|는|부터|까지|마다|,)\s+/, '')
+            .replace(/\s+(?:그리고|및|,)$/, '')
+            .replace(/^(?:일정|schedule)\s*/i, '')
+            .trim();
+    }
+    return t.replace(/^[,·]+|[,·]+$/g, '').trim();
+}
+
+/** One clause → one structured result (no clause splitting, no intent check). */
+function parseClause(text, now) {
+    const original = String(text ?? '');
+    const normalized = normalizeText(original);
+    const sc = createScanner(normalized);
+    const facts = createFacts();
+
+    extractExclusions(sc, facts);
+    extractRepeat(sc, facts);
+    extractRelative(sc, facts);
+    extractYearWords(sc, facts);
+    extractSpan(sc, facts);
+    extractAbsoluteDates(sc, facts);
+    extractWeekdays(sc, facts);
+    extractRelativeDayWords(sc, facts);
+    extractVagueCalendar(sc, facts);
+    if (facts.relativeMs === null) {
+        extractClocks(sc, facts);
+        extractPeriodOnly(sc, facts);
+    }
+
+    const resolved = resolveSchedule(facts, now);
+    const title = cleanTitle(sc.rest()) || 'Quick Objective';
+    const needsClarification = !!resolved.clarification;
+    const first = resolved.occurrences[0] || null;
+    const repeatType = needsClarification ? facts.repeat.type : resolved.repeat.type;
+    const isDaily = repeatType !== 'none';
+
+    const result = {
+        schema_version: NLP_SCHEMA_VERSION,
+        rules_version: NLP_RULES_VERSION,
+        original_text: original,
+        normalized_text: normalized,
+        intent: 'SET_SCHEDULE',
+        title,
+        time: first ? first.toISOString() : null,
+        isDaily,
+        repeat: {
+            type: repeatType,
+            days: needsClarification ? facts.repeat.days : resolved.repeat.days,
+            at: isDaily && first ? toRepeatAt(first) : null,
+            excluded_days: facts.excludedDays
+        },
+        occurrences: resolved.occurrences.map(d => d.toISOString()),
+        entities: facts.entities,
+        validation: {
+            is_valid: facts.errors.length === 0 && !needsClarification,
+            requires_confirmation: needsClarification || facts.warnings.some(w => GUESS_CODES.has(w.code)),
+            errors: facts.errors,
+            warnings: facts.warnings
+        }
+    };
+    if (isDaily) result.repeatDays = resolved.repeat.days;
+    if (needsClarification) {
+        result.needsClarification = true;
+        result.clarificationReason = resolved.clarification;
+        result.clarification = 'Please provide the exact day and time for this schedule.';
+        result.time = null;
+        result.occurrences = [];
+    }
+    return result;
+}
+
+/** Legacy entry point used by the Store/UI. */
+export function parseQuickInput(text, now = new Date()) {
+    return parseSchedule(text, now);
+}
+
+/**
+ * Re-parse after the user answered a clarification. The answer is appended to the original
+ * sentence, so repeat words ("매일", "매주") and the title survive; phrases that appear in
+ * both are de-duplicated by the extractors.
+ */
+export function resolveClarification(originalText, detail, now = new Date()) {
+    const original = parseSchedule(originalText, now);
+    const merged = parseSchedule(`${detail} ${original.title === 'Quick Objective' ? '' : original.title}`, now);
+    // Recurrence said in the first sentence must not be lost when the answer only adds the day/time.
+    if (merged.repeat.type === 'none' && original.repeat.type !== 'none') {
+        return parseSchedule(`${originalText} ${detail}`, now);
+    }
+    return merged;
+}
+
+/* ---------- sentence level: intent + several clauses ---------- */
+
+/** "회의 취소해줘", "알람을 울리지 마": a command about an existing/forbidden action, not a new schedule. */
+const CANCEL_RE = /(?:취소|삭제|지워|중지|그만)\s*(?:해|해줘|해주세요|해라|하세요|줘)\s*$|지\s*마(?:세요|라)?\s*$|말아\s*줘$/;
+/** Something that fixes a clock time — a clause must carry one of these to count as its own event. */
+const CLOCK_TOKEN = /\d\s*시|\d{1,2}:\d\d|\d\s*(?:am|pm)\b|정오|자정/i;
+const CLAUSE_SEPARATOR = /\s+그리고\s+|\s*;\s*|\s*,\s*|(?<=하고)\s+/g;
+
+/**
+ * Split "내일 10시 회의, 모레 3시 발표" into clauses — but only where BOTH sides carry their own
+ * clock time, so "친구하고 오후 3시 만나기" and "내일, 모레 10시 회의" stay one sentence.
+ */
+export function splitClauses(text) {
+    const parts = [];
+    let start = 0;
+    for (const m of text.matchAll(CLAUSE_SEPARATOR)) {
+        const left = text.slice(start, m.index);
+        const right = text.slice(m.index + m[0].length);
+        if (CLOCK_TOKEN.test(left) && CLOCK_TOKEN.test(right)) {
+            parts.push(left);
+            start = m.index + m[0].length;
+        }
+    }
+    parts.push(text.slice(start));
+    return parts.map(p => p.replace(/하고$/, '').trim()).filter(Boolean);
+}
+
+/** Full structured parse. Never throws on user text. */
+export function parseSchedule(text, now = new Date()) {
+    const original = String(text ?? '');
+    const normalized = normalizeText(original);
+
+    if (CANCEL_RE.test(normalized)) {
+        const base = parseClause(normalized.replace(CANCEL_RE, '').trim(), now);
+        return {
+            ...base,
+            original_text: original,
+            normalized_text: normalized,
+            intent: 'CANCEL_TASK',
+            time: null,
+            occurrences: [],
+            isDaily: false,
+            validation: { ...base.validation, is_valid: false, requires_confirmation: true,
+                errors: [{ code: 'unsupported-intent', message: 'Cancelling or forbidding an action is not a new schedule.', source: normalized }] }
+        };
+    }
+
+    const clauses = splitClauses(normalized);
+    if (clauses.length < 2) return { ...parseClause(normalized, now), original_text: original };
+
+    // Later clauses without their own day inherit it ("내일 10시 회의 그리고 3시 발표").
+    const results = [];
+    let inherited = '';
+    for (const clause of clauses) {
+        let r = parseClause(clause, now);
+        const hasOwnDay = r.entities.some(e => (e.type === 'DATE' || e.type === 'FREQUENCY'));
+        if (!hasOwnDay && inherited) r = parseClause(`${inherited} ${clause}`, now);
+        if (r.needsClarification) return { ...r, original_text: original, normalized_text: normalized };
+        const dayText = r.entities.filter(e => e.type === 'DATE' || e.type === 'FREQUENCY').map(e => e.source_text).join(' ');
+        if (dayText) inherited = dayText;
+        results.push(r);
+    }
+
+    // A piece with no title of its own means the split was wrong ("내일 10시, 11시 회의").
+    if (results.some(r => r.title === 'Quick Objective')) return { ...parseClause(normalized, now), original_text: original };
+
+    const items = results.flatMap(r => r.occurrences.map(time => ({
+        title: r.title, time, isDaily: r.isDaily, repeatDays: r.repeatDays ?? null
+    }))).filter((item, i, all) => all.findIndex(o => o.title === item.title && o.time === item.time) === i)
+        .sort((a, b) => new Date(a.time) - new Date(b.time));
+    const head = results[0];
+    const warnings = results.flatMap(r => r.validation.warnings);
+    return {
+        ...head,
+        original_text: original,
+        normalized_text: normalized,
+        title: items[0]?.title ?? head.title,
+        time: items[0]?.time ?? null,
+        isDaily: items[0]?.isDaily ?? false,
+        repeatDays: items[0]?.repeatDays ?? null,
+        occurrences: [...new Set(items.map(i => i.time))], // distinct moments; two events may share one
+        items,
+        clauses: results.length,
+        entities: results.flatMap(r => r.entities),
+        validation: {
+            is_valid: true,
+            requires_confirmation: results.some(r => r.validation.requires_confirmation),
+            errors: [],
+            warnings
+        }
+    };
 }

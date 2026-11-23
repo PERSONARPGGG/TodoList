@@ -18,13 +18,13 @@ export const TEXT_BINDINGS = [
     ['label-rate', 'rate'], ['label-delayed', 'delayed'], ['label-done', 'done'],
     ['label-short-term-title', 'shortTermTitle'], ['label-long-term-title', 'longTermTitle'],
     ['btn-edit-short-goal', 'btnEdit'], ['btn-edit-long-goal', 'btnEdit'],
-    ['label-backup-title', 'backupTitle'], ['btn-export-json', 'btnExport'], ['btn-import-json-trigger', 'btnRestore'],
+    ['label-backup-title', 'backupTitle'], ['btn-export-json', 'btnExport'], ['btn-import-json-trigger', 'btnRestore'], ['btn-export-ics', 'exportIcs'], ['btn-import-ics-trigger', 'importIcs'],
     ['label-net-title', 'netTitle'], ['btn-add-link', 'btnAddPortal'],
     ['label-settings-title', 'settingsTitle'], ['label-notify-settings', 'notifySettings'], ['label-briefing-enabled', 'briefingEnabled'], ['label-briefing-time', 'briefingTime'], ['label-notify-before', 'notifyBefore'], ['btn-save-settings', 'saveSettings'], ['label-backup-title', 'backupTitle'], ['label-backup-sub', 'backupSub'], ['label-install-title', 'installTitle'], ['label-install-sub', 'installSub'],
     ['nav-text-schedule', 'navSchedule'], ['nav-text-intel', 'navIntel'], ['nav-text-settings', 'navSettings'],
     ['label-install-app', 'installApp'],
     ['modal-add-title', 'modalAddTitle'], ['label-modal-title', 'labelTitle'], ['label-modal-target', 'labelTarget'],
-    ['label-modal-daily', 'labelRepeatDaily'], ['label-modal-priority', 'labelPriority'], ['label-minutes', 'minutes'],
+    ['label-modal-daily', 'labelRepeatDaily'], ['label-modal-priority', 'labelPriority'], ['label-modal-tags', 'labelTags'], ['label-minutes', 'minutes'],
     ['btn-cancel', 'btnAbort'], ['btn-save', 'btnEngage'],
     ['modal-delay-title', 'modalRescheduleTitle'], ['modal-delay-sub', 'modalRescheduleSub'],
     ['btn-cancel-custom-delay', 'btnCancel'], ['btn-confirm-custom-delay', 'btnApplyDelay'],
@@ -53,10 +53,12 @@ export function applyStaticTranslations() {
 
     const quickInput = $('input-quick-cmd');
     if (quickInput) quickInput.placeholder = i18n.t('quickPlaceholder');
+    const taskSearch = $('input-task-search');
+    if (taskSearch) taskSearch.placeholder = i18n.t('taskSearchPlaceholder');
     const clarificationInput = $('input-quick-clarification');
     if (clarificationInput) clarificationInput.placeholder = i18n.t('quickClarificationPlaceholder');
 
-    [['input-task', 'placeholderTaskTitle'], ['input-link-title', 'placeholderPortalTitle'], ['input-link-url', 'placeholderPortalUrl']]
+    [['input-task', 'placeholderTaskTitle'], ['input-task-tags', 'placeholderTaskTags'], ['input-link-title', 'placeholderPortalTitle'], ['input-link-url', 'placeholderPortalUrl']]
         .forEach(([id, key]) => { const input = $(id); if (input) input.placeholder = i18n.t(key); });
 
     // Calendar weekday header (Sunday-first). 2026-11-01 is a Sunday.

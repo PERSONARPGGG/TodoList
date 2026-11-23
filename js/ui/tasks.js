@@ -5,6 +5,7 @@ import { i18n } from '../i18n.js';
 import { escapeHTML, isSameDay } from '../utils.js';
 import { $, delegate } from './dom.js';
 import { playSlashEffect } from './effects.js';
+import { normalizeTags } from '../data/tasks.js';
 
 const CHIP_OFF = 'px-2 py-0.5 text-[9px] font-mono font-bold rounded bg-gray-900 text-gray-400 hover:text-white task-chip';
 const CHIP_ON = 'px-2 py-0.5 text-[9px] font-mono font-bold rounded bg-red-600 text-white task-chip active';
@@ -43,9 +44,13 @@ export class TaskListView {
             const text = quickInput.value.trim();
             if (!text) return;
             const parsed = this.store.parseQuickInput(text);
+            if (parsed.intent === 'CANCEL_TASK') {
+                this.ui.showAlert(i18n.t('quickCancelUnsupported'));
+                return;
+            }
             if (parsed.needsClarification) {
                 this.pendingQuickInput = text;
-                $('quick-clarification-message').textContent = i18n.t('quickClarificationMessage');
+                $('quick-clarification-message').textContent = this.clarificationMessage(parsed);
                 $('input-quick-clarification').value = '';
                 this.ui.modals.open($('quick-clarification-modal'), $('input-quick-clarification'));
                 return;
@@ -61,10 +66,9 @@ export class TaskListView {
         $('btn-confirm-quick-clarification')?.addEventListener('click', () => {
             const detail = $('input-quick-clarification').value.trim();
             if (!this.pendingQuickInput || !detail) return;
-            const original = this.store.parseQuickInput(this.pendingQuickInput);
-            const parsed = this.store.parseQuickInput(`${detail} ${original.title}`);
+            const parsed = this.store.resolveQuickClarification(this.pendingQuickInput, detail);
             if (parsed.needsClarification) {
-                $('quick-clarification-message').textContent = i18n.t('quickClarificationMessage');
+                $('quick-clarification-message').textContent = this.clarificationMessage(parsed);
                 return;
             }
             this.addParsedTask(parsed);
@@ -80,6 +84,16 @@ export class TaskListView {
                 this.ui.state.taskFilter = chip.dataset.filter;
                 this.render();
             });
+        });
+
+        $('input-task-search')?.addEventListener('input', (event) => {
+            this.ui.state.taskQuery = event.target.value.trim();
+            this.render();
+        });
+
+        delegate($('task-tag-filters'), '[data-task-tag]', (button) => {
+            this.ui.state.taskTag = button.dataset.taskTag || '';
+            this.render();
         });
 
         const list = $('task-list');
@@ -111,14 +125,23 @@ export class TaskListView {
         this.bindDetailModal();
     }
 
+    /** Reason-specific question; falls back to the generic "give me the day and time". */
+    clarificationMessage(parsed) {
+        const key = `quickClarification_${String(parsed.clarificationReason || '').replace(/-/g, '_')}`;
+        const text = i18n.t(key);
+        return text && text !== key ? text : i18n.t('quickClarificationMessage');
+    }
+
+    /** "⚡ DAILY", or "⚡ MON·FRI" for weekday-limited repeats. */
+    repeatLabel(task) {
+        if (!Array.isArray(task.repeatDays) || !task.repeatDays.length) return i18n.t('tagDaily');
+        const names = task.repeatDays.map(d => new Date(2024, 0, 7 + d).toLocaleDateString(i18n.locale(), { weekday: 'short' }));
+        return `⚡ ${names.join('·')}`;
+    }
+
     addParsedTask(parsed) {
-        this.store.addTask({
-            title: parsed.title,
-            time: parsed.time,
-            isDaily: parsed.isDaily,
-            type: parsed.isDaily ? 'critical' : 'normal'
-        });
-        playSlashEffect(i18n.t('fxEngaged'));
+        const created = this.store.addParsedSchedule(parsed);
+        playSlashEffect(created.length > 1 ? i18n.fn('fxEngagedMany', created.length) : i18n.t('fxEngaged'));
         this.ui.refresh();
     }
 
@@ -130,6 +153,7 @@ export class TaskListView {
             const tzoffset = new Date().getTimezoneOffset() * 60000;
             $('input-time').value = new Date(Date.now() - tzoffset + 3600000).toISOString().slice(0, 16);
             $('input-task').value = '';
+            $('input-task-tags').value = '';
             $('input-is-daily').checked = false;
             this.ui.modals.open(modal, $('input-task'));
         });
@@ -142,7 +166,8 @@ export class TaskListView {
                 title,
                 time: new Date(time).toISOString(),
                 type: $('input-priority').value,
-                isDaily: $('input-is-daily').checked
+                isDaily: $('input-is-daily').checked,
+                tags: normalizeTags($('input-task-tags').value)
             };
             if (this.editingTaskId) this.store.updateTask(this.editingTaskId, patch);
             else this.store.addTask(patch);
@@ -159,6 +184,7 @@ export class TaskListView {
         $('modal-add-title').textContent = i18n.t('modalEditTitle');
         const tzoffset = new Date().getTimezoneOffset() * 60000;
         $('input-task').value = task.title;
+        $('input-task-tags').value = (task.tags || []).join(', ');
         $('input-time').value = new Date(new Date(task.time).getTime() - tzoffset).toISOString().slice(0, 16);
         $('input-is-daily').checked = !!task.isDaily;
         $('input-priority').value = task.type;
@@ -181,14 +207,28 @@ export class TaskListView {
         const list = $('task-list');
         if (!list) return;
 
-        const { selectedDate, taskFilter } = this.ui.state;
+        const { selectedDate, taskFilter, taskQuery, taskTag } = this.ui.state;
         const allTasks = this.store.getTasks();
         const hasCompleted = allTasks.some(task => task.completed);
         $('btn-clear-completed')?.classList.toggle('hidden', !hasCompleted);
         $('btn-clear-calendar-completed')?.classList.toggle('hidden', !hasCompleted);
+        const tags = [...new Set(allTasks.flatMap(task => Array.isArray(task.tags) ? task.tags : []))]
+            .sort((a, b) => a.localeCompare(b));
+        if (taskTag && !tags.some(tag => tag.toLocaleLowerCase() === taskTag.toLocaleLowerCase())) this.ui.state.taskTag = '';
+        const activeTag = this.ui.state.taskTag;
+        const tagFilters = $('task-tag-filters');
+        if (tagFilters) {
+            tagFilters.innerHTML = [
+                `<button type="button" data-task-tag="" class="${activeTag ? 'bg-gray-900 text-gray-400' : 'bg-red-600 text-white'} px-2.5 py-1 text-[10px] font-mono font-bold rounded shrink-0">${escapeHTML(i18n.t('allTags'))}</button>`,
+                ...tags.map(tag => `<button type="button" data-task-tag="${escapeHTML(tag)}" class="${activeTag.toLocaleLowerCase() === tag.toLocaleLowerCase() ? 'bg-red-600 text-white' : 'bg-gray-900 text-gray-400 hover:text-white'} px-2.5 py-1 text-[10px] font-mono font-bold rounded shrink-0">#${escapeHTML(tag)}</button>`)
+            ].join('');
+            tagFilters.classList.toggle('hidden', tags.length === 0);
+        }
         const tasks = allTasks
             .filter(t => !selectedDate || isSameDay(new Date(t.time), selectedDate))
-            .filter(FILTERS[taskFilter] || FILTERS.ALL);
+            .filter(FILTERS[taskFilter] || FILTERS.ALL)
+            .filter(t => !activeTag || (t.tags || []).some(tag => tag.toLocaleLowerCase() === activeTag.toLocaleLowerCase()))
+            .filter(t => !taskQuery || `${t.title} ${(t.tags || []).join(' ')}`.toLocaleLowerCase().includes(taskQuery.toLocaleLowerCase()));
 
         if (tasks.length === 0) {
             list.parentElement?.classList.add('is-empty');
@@ -236,9 +276,10 @@ export class TaskListView {
                         <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
                             <button type="button" data-action="open-task" data-id="${id}" class="text-[10px] font-mono text-gray-400 hover:text-white font-bold uppercase tracking-wider text-left" aria-label="${escapeHTML(`${task.title} ${fmt.format(taskDate)}`)}">${escapeHTML(fmt.format(taskDate))}</button>
                             ${relativeBadge}
-                            ${task.isDaily ? `<span class="text-[9px] font-mono bg-yellow-950/80 border border-yellow-700 text-yellow-300 px-1.5 rounded font-black">${escapeHTML(i18n.t('tagDaily'))}</span>` : ''}
+                            ${task.isDaily ? `<span class="text-[9px] font-mono bg-yellow-950/80 border border-yellow-700 text-yellow-300 px-1.5 rounded font-black">${escapeHTML(this.repeatLabel(task))}</span>` : ''}
                             ${task.delayCount > 0 ? `<span class="text-[9px] font-mono bg-red-950/80 border border-red-800 text-red-300 px-1 rounded">+${Number(task.delayCount)}D</span>` : ''}
                             ${task.type === 'critical' ? `<span class="text-[9px] font-mono text-red-400 font-bold">${escapeHTML(i18n.t('tagCritical'))}</span>` : ''}
+                            ${(task.tags || []).map(tag => `<span class="text-[9px] font-mono bg-gray-900 border border-gray-700 text-gray-300 px-1.5 rounded">#${escapeHTML(tag)}</span>`).join('')}
                         </div>
                         <button type="button" data-action="open-task" data-id="${id}" class="task-title font-bold text-white text-sm truncate tracking-tight text-left w-full" title="${escapeHTML(task.title)}">${escapeHTML(task.title)}</button>
                     </div>

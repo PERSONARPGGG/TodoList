@@ -3,7 +3,7 @@
  */
 import { STORAGE_KEYS, TASK_TYPES, MINUTE } from '../config.js';
 import { uid, isSameDay, isValidDate, assignUniqueIds } from '../utils.js';
-import { toRepeatAt, isValidRepeatAt, nextOccurrence } from '../core/recurrence.js';
+import { toRepeatAt, isValidRepeatAt, nextOccurrence, normalizeRepeatDays } from '../core/recurrence.js';
 import { readJSON, writeJSON } from './storage.js';
 
 /** Pending first (earliest first), completed last. Sorts in place and returns the array. */
@@ -12,6 +12,23 @@ export function sortTasks(tasks) {
         if (a.completed !== b.completed) return a.completed ? 1 : -1;
         return new Date(a.time) - new Date(b.time);
     });
+}
+
+/** Keep user-defined labels small, unique and safe to render. */
+export function normalizeTags(value) {
+    const source = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+    const seen = new Set();
+    return source
+        .filter(tag => typeof tag === 'string')
+        .map(tag => tag.trim().replace(/\s+/g, ' '))
+        .filter(tag => tag && tag.length <= 24)
+        .filter(tag => {
+            const key = tag.toLocaleLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        })
+        .slice(0, 5);
 }
 
 /** Coerce an untrusted object (e.g. from a backup file) into a valid task, or null. */
@@ -25,9 +42,14 @@ export function normalizeTask(raw, id) {
         isDaily: !!raw.isDaily,
         completed: !!raw.completed,
         completedAt: raw.completed && isValidDate(raw.completedAt) ? new Date(raw.completedAt).toISOString() : null,
-        delayCount: Number.isFinite(raw.delayCount) ? Math.max(0, Math.floor(raw.delayCount)) : 0
+        delayCount: Number.isFinite(raw.delayCount) ? Math.max(0, Math.floor(raw.delayCount)) : 0,
+        tags: normalizeTags(raw.tags)
     };
-    if (task.isDaily) task.repeatAt = isValidRepeatAt(raw.repeatAt) ? raw.repeatAt : toRepeatAt(task.time);
+    if (task.isDaily) {
+        task.repeatAt = isValidRepeatAt(raw.repeatAt) ? raw.repeatAt : toRepeatAt(task.time);
+        const days = normalizeRepeatDays(raw.repeatDays);
+        if (days) task.repeatDays = days;
+    }
     return task;
 }
 
@@ -108,8 +130,13 @@ export class TaskRepository {
             if (patch.time && isValidDate(patch.time)) task.time = new Date(patch.time).toISOString();
             if (TASK_TYPES.includes(patch.type)) task.type = patch.type;
             if (typeof patch.isDaily === 'boolean') task.isDaily = patch.isDaily;
+            if (Array.isArray(patch.tags) || typeof patch.tags === 'string') task.tags = normalizeTags(patch.tags);
             if (task.isDaily && (patch.time || patch.isDaily)) task.repeatAt = toRepeatAt(task.time);
-            if (!task.isDaily) delete task.repeatAt;
+            if ('repeatDays' in patch) {
+                const days = normalizeRepeatDays(patch.repeatDays);
+                if (days) task.repeatDays = days; else delete task.repeatDays;
+            }
+            if (!task.isDaily) { delete task.repeatAt; delete task.repeatDays; }
         });
     }
 

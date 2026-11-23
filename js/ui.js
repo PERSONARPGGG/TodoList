@@ -39,6 +39,8 @@ export class UI {
         /** Shared view state — the only data views read from each other. */
         this.state = {
             taskFilter: 'ALL',          // ALL | PENDING | DAILY | CLEARED
+            taskQuery: '',              // Case-insensitive title search
+            taskTag: '',                // Case-insensitive tag filter
             selectedDate: null,         // Date | null (calendar day filter)
             linkCategory: 'ALL',
             calYear: now.getFullYear(),

@@ -28,6 +28,39 @@ export class SettingsView {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
 
+        $('btn-export-ics')?.addEventListener('click', () => {
+            const blob = new Blob([this.store.exportICS()], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `chronos_calendar_${new Date().toISOString().slice(0, 10)}.ics`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.ui.playSlashEffect(i18n.t('fxCalendarExported'));
+        });
+
+        const icsInput = $('file-import-ics');
+        $('btn-import-ics-trigger')?.addEventListener('click', () => icsInput?.click());
+        icsInput?.addEventListener('change', event => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const added = this.store.importICS(e.target.result);
+                if (added === 0) {
+                    this.ui.showAlert(i18n.t('icsImportInvalid'));
+                    return;
+                }
+                this.ui.alerts.reset();
+                this.ui.renderAll();
+                this.ui.playSlashEffect(i18n.fn('fxCalendarImported', added));
+            };
+            reader.readAsText(file);
+            icsInput.value = '';
+        });
+
         const fileInput = $('file-import-json');
         $('btn-import-json-trigger')?.addEventListener('click', () => fileInput?.click());
         fileInput?.addEventListener('change', event => {

@@ -62,6 +62,46 @@ describe('UI rendering safety', () => {
             expect(a.getAttribute('href').trim().toLowerCase().startsWith('javascript:')).toBe(false);
         }
     });
+
+    it('filters tasks by title without changing stored data', () => {
+        store.addTask({ title: 'Prepare release notes', time: new Date('2026-11-13T16:00:00+09:00').toISOString() });
+        store.addTask({ title: 'Book dentist appointment', time: new Date('2026-11-13T17:00:00+09:00').toISOString() });
+        ui.renderTasks();
+
+        const search = document.getElementById('input-task-search');
+        search.value = 'release';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+
+        expect(document.querySelectorAll('#task-list li.task-card-persona')).toHaveLength(1);
+        expect(document.getElementById('task-list').textContent).toContain('Prepare release notes');
+        expect(document.getElementById('task-list').textContent).not.toContain('Book dentist appointment');
+        expect(store.getTasks()).toHaveLength(2);
+    });
+
+    it('renders escaped task tags and searches them', () => {
+        store.addTask({ title: 'Release checklist', tags: ['work', '<unsafe>'], time: new Date('2026-11-13T16:00:00+09:00').toISOString() });
+        ui.renderTasks();
+        const list = document.getElementById('task-list');
+        expect(list.textContent).toContain('#work');
+        expect(list.querySelector('script')).toBeNull();
+
+        const search = document.getElementById('input-task-search');
+        search.value = 'work';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(list.querySelectorAll('li.task-card-persona')).toHaveLength(1);
+    });
+
+    it('filters tasks with a dynamic tag chip', () => {
+        store.addTask({ title: 'Write report', tags: ['work'], time: new Date('2026-11-13T16:00:00+09:00').toISOString() });
+        store.addTask({ title: 'Buy groceries', tags: ['personal'], time: new Date('2026-11-13T17:00:00+09:00').toISOString() });
+        ui.renderTasks();
+
+        document.querySelector('[data-task-tag="work"]').click();
+
+        expect(document.querySelectorAll('#task-list li.task-card-persona')).toHaveLength(1);
+        expect(document.getElementById('task-list').textContent).toContain('Write report');
+        expect(document.getElementById('task-list').textContent).not.toContain('Buy groceries');
+    });
 });
 
 describe('countdown alert', () => {
@@ -95,5 +135,41 @@ describe('i18n', () => {
         ui.calMonth = 10;
         ui.renderCalendar();
         expect(text(document.getElementById('cal-month-title'))).toContain('2026년 11월');
+    });
+});
+
+describe('Conversational quick entry', () => {
+    const submit = (text) => {
+        document.getElementById('input-quick-cmd').value = text;
+        document.getElementById('form-quick-cmd').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    };
+    const taskCount = () => store.getTasks().length;
+
+    it('creates one task per date in a single sentence', () => {
+        submit('내일과 모레 오후 1시에 알람 맞춰줘');
+        expect(taskCount()).toBe(2);
+    });
+
+    it('labels weekday-limited repeats with their days', () => {
+        submit('매주 월요일과 금요일 오전 9시 회의');
+        expect(taskCount()).toBe(1);
+        ui.renderTasks();
+        const list = document.getElementById('task-list').textContent;
+        expect(list).toMatch(/Mon/);
+        expect(list).toMatch(/Fri/);
+    });
+
+    it('asks a reason-specific question for an impossible date and creates nothing', () => {
+        submit('2월 30일 회의');
+        expect(taskCount()).toBe(0);
+        expect(document.getElementById('quick-clarification-message').textContent).toMatch(/does not exist/i);
+    });
+
+    it('keeps the recurrence when the answer only adds the day', () => {
+        submit('매주 회의');
+        expect(taskCount()).toBe(0);
+        document.getElementById('input-quick-clarification').value = '월요일 오후 5시';
+        document.getElementById('btn-confirm-quick-clarification').click();
+        expect(store.getTasks()[0]).toMatchObject({ title: '회의', isDaily: true, repeatDays: [1] });
     });
 });

@@ -48,6 +48,19 @@ describe('addTask / deleteTask', () => {
         expect(store.addTask({ title: '   ', time: 'not-a-date' })).toBeNull();
         expect(store.getTasks()).toEqual([]);
     });
+
+    it('normalizes task tags and preserves them through backup import', () => {
+        const task = store.addTask({
+            title: 'Tagged task',
+            time: iso('2026-11-13T15:00:00+09:00'),
+            tags: ' Work, release, work, , this tag is intentionally far too long to keep '
+        });
+        expect(task.tags).toEqual(['Work', 'release']);
+
+        const restored = new Store();
+        expect(restored.importData(JSON.stringify({ tasks: [task] }))).toBe(true);
+        expect(restored.getTasks()[0].tags).toEqual(['Work', 'release']);
+    });
 });
 
 describe('links', () => {
@@ -192,6 +205,23 @@ describe('delayTask', () => {
 describe('export / stats', () => {
     it('exportAllData version matches APP_VERSION', () => {
         expect(JSON.parse(store.exportAllData()).version).toBe(APP_VERSION);
+    });
+
+    it('exports task data as an ICS calendar', () => {
+        store.addTask({ title: 'Calendar item', tags: ['work'], time: iso('2026-11-13T15:00:00+09:00') });
+        expect(store.exportICS()).toContain('SUMMARY:Calendar item');
+        expect(store.exportICS()).toContain('DESCRIPTION:Tags: work');
+    });
+
+    it('imports ICS events without overwriting or duplicating existing tasks', () => {
+        const ics = [
+            'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:one@chronos',
+            'DTSTART:20261113T060000Z', 'SUMMARY:Imported event',
+            'END:VEVENT', 'END:VCALENDAR'
+        ].join('\r\n');
+        expect(store.importICS(ics)).toBe(1);
+        expect(store.importICS(ics)).toBe(0);
+        expect(store.getTasks().map(task => task.title)).toEqual(['Imported event']);
     });
 
 it('getStats with 0 tasks -> completionRate 100', () => {

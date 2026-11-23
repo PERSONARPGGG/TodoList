@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "start": "vite --host 127.0.0.1 --port 5187 --strictPort",
     "test": "vitest run",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort"
+    "check": "npm run test && npm run build",
+    "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
+    "start:preview": "vite preview --host 127.0.0.1 --port 5187 --strictPort"
   },
   "devDependencies": {
     "autoprefixer": "^10.6.2",

@@ -12,11 +12,12 @@
  * STRICT ISOLATION: no DOM dependencies anywhere in this layer.
  */
 import { APP_VERSION } from './config.js';
-import { parseQuickInput } from './core/parser.js';
+import { parseQuickInput, resolveClarification } from './core/parser.js';
 import { TaskRepository } from './data/tasks.js';
 import { LinkRepository } from './data/links.js';
 import { GoalRepository, SettingsRepository } from './data/profile.js';
 import { exportAll, importAll } from './data/backup.js';
+import { buildIcs, parseIcs } from './data/ics.js';
 
 export { APP_VERSION };
 
@@ -37,6 +38,22 @@ export class Store {
 
     /* ---------- Parser ---------- */
     parseQuickInput(text, now = new Date()) { return parseQuickInput(text, now); }
+    /** Re-parse after the user answered a clarification question. */
+    resolveQuickClarification(originalText, detail, now = new Date()) { return resolveClarification(originalText, detail, now); }
+    /** Create one task per occurrence of a parsed sentence ("내일과 모레 …" → 2 tasks). */
+    addParsedSchedule(parsed) {
+        if (parsed.intent === 'CANCEL_TASK') return [];
+        const items = parsed.items || (parsed.occurrences?.length ? parsed.occurrences : [parsed.time]).map(time => ({
+            title: parsed.title, time, isDaily: parsed.isDaily, repeatDays: parsed.repeatDays || null
+        }));
+        return items.map(item => this.addTask({
+            title: item.title,
+            time: item.time,
+            isDaily: item.isDaily,
+            repeatDays: item.repeatDays || null,
+            type: item.isDaily ? 'critical' : 'normal'
+        })).filter(Boolean);
+    }
 
     /* ---------- Tasks ---------- */
     getTasks(now = new Date()) { return this.repos.tasks.getAll(now); }
@@ -66,5 +83,24 @@ export class Store {
 
     /* ---------- Backup ---------- */
     exportAllData() { return exportAll(this.repos); }
+    exportICS() { return buildIcs(this.getTasks()); }
+    importICS(text) {
+        const imported = parseIcs(text);
+        const existing = this.getTasks();
+        let added = 0;
+        for (const task of imported) {
+            const duplicate = existing.some(current => current.title === task.title
+                && current.time === task.time
+                && !!current.isDaily === !!task.isDaily
+                && JSON.stringify(current.tags || []) === JSON.stringify(task.tags || []));
+            if (duplicate) continue;
+            const created = this.addTask(task);
+            if (!created) continue;
+            if (task.completed) this.completeTask(created.id);
+            existing.push(created);
+            added += 1;
+        }
+        return added;
+    }
     importData(jsonString) { return importAll(this.repos, jsonString); }
 }

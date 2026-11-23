@@ -14,7 +14,17 @@ export function isValidRepeatAt(value) {
 }
 
 /**
- * Next run of a daily task strictly after `now` (today or tomorrow).
+ * Weekday filter for a repeating task: sorted unique 0 (Sun) – 6 (Sat), or null meaning "every day".
+ * Seven days, nothing valid, or junk all collapse to null so old data keeps working.
+ */
+export function normalizeRepeatDays(value) {
+    if (!Array.isArray(value)) return null;
+    const days = [...new Set(value.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+    return days.length > 0 && days.length < 7 ? days : null;
+}
+
+/**
+ * Next run of a repeating task strictly after `now` (today or a later allowed weekday).
  * Uses `repeatAt` so a one-off delay ("+1H" today) doesn't shift every future day.
  */
 export function nextOccurrence(task, now) {
@@ -22,6 +32,8 @@ export function nextOccurrence(task, now) {
     const [h, m] = clock.split(':').map(Number);
     const next = new Date(now);
     next.setHours(h, m, 0, 0);
+    const days = normalizeRepeatDays(task.repeatDays);
     if (next <= now) next.setDate(next.getDate() + 1);
+    for (let i = 0; days && !days.includes(next.getDay()) && i < 7; i++) next.setDate(next.getDate() + 1);
     return next;
 }

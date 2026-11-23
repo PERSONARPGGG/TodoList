@@ -151,6 +151,12 @@
                         </button>
                     </div>
 
+                    <div class="mb-3 shrink-0">
+                        <label for="input-task-search" class="sr-only">Search tasks</label>
+                        <input type="search" id="input-task-search" autocomplete="off" class="chronos-input w-full" placeholder="Search tasks">
+                    </div>
+                    <div id="task-tag-filters" class="flex gap-1.5 mb-3 overflow-x-auto no-scrollbar shrink-0" aria-label="Task tag filters"></div>
+
                     <!-- Enhanced Mini Calendar View (Toggled) -->
                     <div id="calendar-widget" class="mb-3 p-3 bg-gray-950 border border-gray-900 rounded-lg shrink-0">
                         <div class="flex justify-between items-center mb-2.5 gap-2">
@@ -252,6 +258,9 @@
                                 <button id="btn-import-json-trigger" class="persona-btn btn-blue text-[10px] py-1.5 px-3 flex-1">IMPORT</button>
                                 <input type="file" id="file-import-json" accept=".json" class="hidden">
                             </div>
+                            <button id="btn-export-ics" class="persona-btn btn-yellow text-[10px] py-1.5 px-3 w-full">EXPORT CALENDAR (.ICS)</button>
+                            <button id="btn-import-ics-trigger" class="persona-btn text-[10px] py-1.5 px-3 w-full">IMPORT CALENDAR (.ICS)</button>
+                            <input type="file" id="file-import-ics" accept=".ics,text/calendar" class="hidden">
                         </div>
                         <div class="p-3 bg-gray-950 border border-gray-900 rounded space-y-2">
                             <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400" id="label-install-title">Install app</h4>
@@ -349,6 +358,11 @@
                         <option id="option-priority-normal" value="normal" selected>STANDARD (Routine)</option>
                         <option id="option-priority-low" value="low">SECONDARY (Flexible)</option>
                     </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-mono text-gray-400 uppercase mb-1" for="input-task-tags" id="label-modal-tags">Tags</label>
+                    <input type="text" id="input-task-tags" placeholder="e.g. work, release" class="chronos-modal-input">
                 </div>
             </div>
 
