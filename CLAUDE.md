@@ -5,7 +5,7 @@ Vanilla JS(ES modules) + Vite 7 + Tailwind 3(PostCSS) + Vitest 4/jsdom. 데이�
 
 ## 명령 (Windows ARM64 / PowerShell 기준)
 - 반드시 `npm.cmd` 사용 (실행 정책). **Git Bash/Bash 도구에서 `npx vitest`를 돌리면 "failed to find the runner"로 실패** → PowerShell에서 실행할 것.
-- `npm.cmd test` — 9개 파일 / 343개 테스트 (TZ=Asia/Seoul 고정)
+- `npm.cmd test` — 10개 파일 / 443개 테스트 (TZ=Asia/Seoul 고정)
 - `npm.cmd run build` — dist 생성, `sw.js`의 ASSETS를 빌드 결과로 자동 치환
 - `npm.cmd run check` — 테스트 + 빌드
 - `npm.cmd run start` → http://127.0.0.1:5187/ (dev, strictPort). `dev`는 5173.
@@ -16,7 +16,7 @@ Vanilla JS(ES modules) + Vite 7 + Tailwind 3(PostCSS) + Vitest 4/jsdom. 데이�
 - 새 npm 도구를 추가하면 WASM/순수 JS인지, 실제로 이 PC에서 도는지 먼저 확인.
 
 ## 구조 (규칙은 tests/architecture.test.js가 강제)
-- `js/core/` 순수 로직(DOM 금지): parser · recurrence · alerts · briefing, 자연어 엔진은 `core/nlp/`(numerals·lexicon·extract·resolve — 설계/정책은 `docs/NLP.md`)
+- `js/core/` 순수 로직(DOM 금지): parser(공개 facade) · recurrence · alerts · briefing, 자연어 엔진은 `core/nlp/` — `rules/`(규칙 1개=파일 1개, 등록은 `rules/index.js`) · `resolve/`(날짜 계산·AM/PM 정책) · `normalize`/`intent`/`clauses`/`result`/`pipeline` (구조·스키마·정책: `docs/NLP.md`)
 - `js/data/` 저장소(DOM 금지): storage(localStorage 접근은 여기만) · tasks · links · profile · backup · ics
 - `js/ui/` 화면별 1파일, 서로 import 금지. `js/ui.js`가 조정자, `js/store.js`가 UI가 쓰는 유일한 데이터 API
 - 저장 키는 `js/config.js`에만, `window.*` 전역 금지, `$('id')`는 index.html에 존재해야 함
@@ -30,6 +30,9 @@ Vanilla JS(ES modules) + Vite 7 + Tailwind 3(PostCSS) + Vitest 4/jsdom. 데이�
 - push/삭제 등 외부 영향 작업은 확인 후 진행. `main` push 시 GitHub Pages 자동 배포(`.github/workflows/deploy.yml`)
 
 ## 자연어 파서 작업 규칙
+- **버그가 나면 코드를 읽기 전에** `npm.cmd run nlp -- "문장" [--now ISO]` 를 실행: 어느 규칙이 무엇을 가져갔는지·남은 텍스트·resolve 판단·경고/에러의 규칙 id가 나온다 → 열 파일은 `rules/<id>.js` 하나. 코퍼스 테스트 실패 메시지에도 같은 추적이 붙는다.
+- 새 규칙 = `rules/<id>.js` + `rules/index.js` 한 줄(등록 누락은 `tests/nlp-rules.test.js`가 잡는다). 규칙끼리 import 금지, 날짜 계산은 `resolve/`, 추측 정책은 `resolve/clock.js`, 어휘는 `lexicon.js`.
+- 규칙 단위 테스트는 `tests/nlp-rules.test.js`, 임의 입력 불변식은 `tests/nlp-property.test.js` (`NLP_FUZZ_N`/`NLP_FUZZ_SEED`로 확대).
 - 새 표현은 `tests/fixtures/nlp-corpus.js`에 문장부터 추가(기준 시각 2026-11-13 금 14:00 KST). 코퍼스를 파서에 맞춰 고치지 않는다.
 - 모호하면 추측하지 말고 되묻기(`clarificationReason` + i18n `quickClarification_*`), 추측했다면 `validation.warnings`에 남긴다.
 - 파서 동작을 바꾸면 `NLP_RULES_VERSION`과 CHANGELOG를 갱신. 새 core 모듈은 `sw.js` ASSETS에도 등록(아키텍처 테스트가 확인).

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- 파서 구조 개편(동작 유지, 기존 343개 테스트 무수정 통과): `extract.js`/`resolve.js`를 **규칙 1개=파일 1개**(`core/nlp/rules/`, 등록은 `rules/index.js`)와 `resolve/{calendar,clock,index}.js`로 분리, `normalize`·`intent`·`clauses`·`title`·`result`·`confidence`·`pipeline`·`scanner`·`facts`·`patterns` 모듈화
+- 디버깅 도구: 규칙별 **추적(trace)**, `npm run nlp -- "문장"` 설명 보고서, 모든 entity/warning/error에 **규칙 id 도장**, 되묻기에 `clarificationDetail`(정확한 원인), 규칙이 예외를 던져도 그 규칙만 격리(`rule-crashed`), 코퍼스 실패 시 추적 자동 첨부
+- 규칙 `1.3.0` 추가: 구어체 정규화(낼·낼모레·담주·담달·월욜), 붙여쓰기 분리(`내일오후3시회의`), n번째 요일(`다음달 둘째 주 월요일`, `이번달 마지막 금요일`), 월말/말일/월초, 사용자 별칭(`store.saveAliases`, 설정·백업에 포함), `confidence` 점수, 스키마 `1.1`
+- 버그 수정: `30분 전화`에서 "전"을 '분 전'으로 오인해 제목이 잘리던 문제
+- 테스트: 규칙 단위·레지스트리 가드(등록 누락 시 실패)·추적·격리·별칭·확신도 테스트(`tests/nlp-rules.test.js`), 추적 on/off 동일성·규칙 무예외·악성 별칭 퍼징 추가 (총 443개)
 - 자연어 파서를 `core/nlp/`(numerals·lexicon·extract·resolve) 단계형 엔진으로 재구성, 규칙 버전 `1.1.0` (설계·정책: `docs/NLP.md`)
 - 한글 수사 지원: "세 시간 뒤", "삼십 분 뒤", "한 시간 반 뒤", "이틀/사흘/일주일/한 달 뒤"
 - 시간대·특수 시각: 새벽/아침/낮/저녁/밤, 정오/자정, `5시까지`·`5시쯤` 조사 정리
