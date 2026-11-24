@@ -10,7 +10,8 @@
     "build": "vite build",
     "check": "npm run test && npm run build",
     "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
-    "start:preview": "vite preview --host 127.0.0.1 --port 5187 --strictPort"
+    "start:preview": "vite preview --host 127.0.0.1 --port 5187 --strictPort",
+    "nlp": "node scripts/nlp-explain.mjs"
   },
   "devDependencies": {
     "autoprefixer": "^10.6.2",

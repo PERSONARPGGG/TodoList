@@ -3,8 +3,8 @@
  * dates. Add a new expression here (and a corpus case in tests/fixtures/nlp-corpus.js)
  * instead of hard-coding it in the extractors. Bump NLP_RULES_VERSION when behaviour changes.
  */
-export const NLP_SCHEMA_VERSION = '1.0';
-export const NLP_RULES_VERSION = '1.2.0';
+export const NLP_SCHEMA_VERSION = '1.1';
+export const NLP_RULES_VERSION = '1.3.0';
 
 /** Longest-first alternation helper so "월요일" wins over "월". */
 export const alt = (words) => [...words].sort((a, b) => b.length - a.length).join('|');
@@ -66,3 +66,31 @@ export const EXCLUDE_WORDS = ['제외', '빼고', '빼줘', '빼', '쉬고', '�
 
 /* ---------- Command-ish words that are not part of a title ---------- */
 export const COMMAND_SUFFIX_RE = /\s+(?:(?:일정|스케줄)\s*)?(?:잡아|잡아줘|잡아주세요|등록해줘|등록해|등록|추가해줘|추가해|추가|예약해줘|예약해|예약|맞춰줘|맞춰|설정해줘|설정해|설정|만들어줘|만들어|넣어줘|넣어|알려줘|알려|저장해줘|저장해)\s*(?:줘|주세요|줄래|라)?\s*$/i;
+
+/* ---------- Year / part-of-day / ordinal words ---------- */
+export const YEAR_WORDS = { 올해: 0, 금년: 0, 내년: 1, 명년: 1, 내후년: 2, 작년: -1, 재작년: -2 };
+
+/** Hour used when a part of the day is given without a clock ("내일 저녁 식사" → 19:00). */
+export const PERIOD_DEFAULT_HOUR = { 새벽: 5, 아침: 8, 오전: 9, 점심: 12, 낮: 13, 오후: 15, 저녁: 19, 밤: 21 };
+
+/** "둘째 주 월요일", "마지막 금요일": -1 means the last one of the month. */
+export const ORDINALS = { 첫째: 1, 둘째: 2, 셋째: 3, 넷째: 4, 다섯째: 5, 마지막: -1 };
+
+export const MONTH_EDGE_WORDS = { 말일: 'end', 월말: 'end', '마지막날': 'end', 월초: 'start', 초하루: 'start' };
+
+/* ---------- Colloquial spellings → standard words (applied before extraction) ---------- */
+const H = '(?<![가-힣])'; // not glued to a preceding Hangul syllable
+export const COLLOQUIAL = [
+    [new RegExp(`${H}다담주(?![가-힣])`, 'g'), '다다음주'],
+    [new RegExp(`${H}담주(?![가-힣])`, 'g'), '다음주'],
+    [new RegExp(`${H}담달(?![가-힣])`, 'g'), '다음달'],
+    [new RegExp(`${H}낼모레(?![가-힣])`, 'g'), '모레'],
+    [new RegExp(`${H}낼(?![가-힣])`, 'g'), '내일'],
+    [new RegExp(`${H}낼(?=\\d|오전|오후)`, 'g'), '내일 '],
+    [new RegExp(`${H}([월화수목금토일])욜(?![가-힣])`, 'g'), '$1요일'],
+    // "모래" is a common typo of 모레, but only trusted right before a time word
+    [new RegExp(`${H}모래(?=\\s*(?:\\d|오전|오후|아침|저녁|밤|새벽|낮|점심)|에(?:\\s|$))`, 'g'), '모레']
+];
+
+/** Known tokens that get a space when typed glued together: "내일오후3시" → "내일 오후 3시". */
+export const GLUE_BEFORE = '오전|오후|새벽|아침|낮|점심|저녁|밤|정오|자정|\\d';

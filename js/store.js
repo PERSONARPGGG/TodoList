@@ -13,6 +13,7 @@
  */
 import { APP_VERSION } from './config.js';
 import { parseQuickInput, resolveClarification } from './core/parser.js';
+import { sanitizeAliases } from './core/nlp/normalize.js';
 import { TaskRepository } from './data/tasks.js';
 import { LinkRepository } from './data/links.js';
 import { GoalRepository, SettingsRepository } from './data/profile.js';
@@ -37,9 +38,12 @@ export class Store {
     }
 
     /* ---------- Parser ---------- */
-    parseQuickInput(text, now = new Date()) { return parseQuickInput(text, now); }
+    parseQuickInput(text, now = new Date()) { return parseQuickInput(text, now, { aliases: this.getAliases() }); }
     /** Re-parse after the user answered a clarification question. */
-    resolveQuickClarification(originalText, detail, now = new Date()) { return resolveClarification(originalText, detail, now); }
+    resolveQuickClarification(originalText, detail, now = new Date()) { return resolveClarification(originalText, detail, now, { aliases: this.getAliases() }); }
+    /** User shortcuts for quick entry: [{ from: '출근길', to: '오전 8시 30분' }] (stored in settings, backed up with them). */
+    getAliases() { return sanitizeAliases(this.getSettings().aliases); }
+    saveAliases(list) { const aliases = sanitizeAliases(list); this.saveSettings({ aliases }); return aliases; }
     /** Create one task per occurrence of a parsed sentence ("내일과 모레 …" → 2 tasks). */
     addParsedSchedule(parsed) {
         if (parsed.intent === 'CANCEL_TASK') return [];
