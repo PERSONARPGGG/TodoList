@@ -85,7 +85,7 @@ describe('property: invariants over random input', { timeout: 600000 }, () => {
                 expect(r.time, ctx).toBeNull();
                 expect(r.occurrences, ctx).toEqual([]);
                 expect(r.validation.requires_confirmation, ctx).toBe(true);
-                expect(r.clarificationReason, ctx).toMatch(/^(invalid-date|invalid-time|past-date|incomplete-date|invalid-repeat)$/);
+                expect(r.clarificationReason, ctx).toMatch(/^(invalid-date|invalid-time|past-date|incomplete-date|invalid-repeat|internal-error)$/);
                 continue;
             }
             expect(r.occurrences.length, ctx).toBeGreaterThan(0);
@@ -109,6 +109,29 @@ describe('property: invariants over random input', { timeout: 600000 }, () => {
             const first = JSON.stringify(parseSchedule(text, REFS[0]));
             parseSchedule(randomSentence(rand), REFS[1]);
             expect(JSON.stringify(parseSchedule(text, REFS[0]))).toBe(first);
+        }
+    });
+
+    it('tracing never changes a result, and no rule ever crashes on random input', () => {
+        const rand = rng(31337);
+        for (let i = 0; i < 1500; i++) {
+            const text = randomSentence(rand);
+            const at = REFS[i % REFS.length];
+            const plain = parseSchedule(text, at);
+            const { trace, clauseTraces, ...traced } = parseSchedule(text, at, { trace: true });
+            const { clauseTraces: _c, ...rest } = plain;
+            expect(traced, JSON.stringify(text)).toEqual(rest);
+            const crashed = [...plain.validation.errors].filter(e => e.code === 'rule-crashed');
+            expect(crashed, `${JSON.stringify(text)} crashed a rule`).toEqual([]);
+        }
+    });
+
+    it('aliases cannot make the parser loop, grow or crash (hostile user dictionary)', () => {
+        const rand = rng(5);
+        const aliases = [{ from: '회의', to: '회의 회의 회의 3시' }, { from: '3시', to: '3시 3시' }, { from: '내일', to: '내일 내일' }, { from: ' ', to: '  ' }];
+        for (let i = 0; i < 300; i++) {
+            const text = randomSentence(rand);
+            expect(() => parseSchedule(text, REFS[0], { aliases }), JSON.stringify(text)).not.toThrow();
         }
     });
 

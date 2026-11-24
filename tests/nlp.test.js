@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSchedule, normalizeText, resolveClarification, NLP_RULES_VERSION } from '../js/core/parser.js';
+import { parseSchedule, normalizeText, resolveClarification, explainParse, NLP_RULES_VERSION } from '../js/core/parser.js';
 import { normalizeNumerals, parseKoreanNumber } from '../js/core/nlp/numerals.js';
 import { nextOccurrence, normalizeRepeatDays } from '../js/core/recurrence.js';
 import { buildIcs, parseIcs } from '../js/data/ics.js';
@@ -58,27 +58,31 @@ describe('normalizeText', () => {
 
 describe(`corpus (rules ${NLP_RULES_VERSION}, ${CORPUS.length} sentences)`, () => {
     it.each(CORPUS.map(c => [c.in, c]))('%s', (_label, c) => {
-        const r = parseSchedule(c.in, now());
+        const r = parseSchedule(c.in, now(), c.opts);
+        // On any mismatch the message carries the full rule-by-rule trace: no need to open the code to find the culprit.
+        const why = `
+${explainParse(c.in, now(), c.opts)}
+`;
         if (c.clarify) {
-            expect(r.needsClarification, 'needsClarification').toBe(true);
-            expect(r.clarificationReason).toBe(c.clarify);
+            expect(r.needsClarification, why).toBe(true);
+            expect(r.clarificationReason, why).toBe(c.clarify);
             expect(r.time).toBeNull();
             expect(r.occurrences).toEqual([]);
             expect(r.validation.requires_confirmation).toBe(true);
             return;
         }
-        expect(r.needsClarification).toBeUndefined();
+        expect(r.needsClarification, why).toBeUndefined();
         if (c.multi) {
-            expect(r.items.map(i => [i.title, i.time, !!i.isDaily])).toEqual(c.multi.map(([title, time, daily]) => [title, iso(time), !!daily]));
+            expect(r.items.map(i => [i.title, i.time, !!i.isDaily]), why).toEqual(c.multi.map(([title, time, daily]) => [title, iso(time), !!daily]));
             expect(r.occurrences).toEqual(c.multi.map(([, time]) => iso(time)));
             return;
         }
-        if (c.title !== undefined) expect(r.title).toBe(c.title);
-        expect(r.occurrences).toEqual(c.times.map(iso));
+        if (c.title !== undefined) expect(r.title, why).toBe(c.title);
+        expect(r.occurrences, why).toEqual(c.times.map(iso));
         expect(r.time).toBe(iso(c.times[0]));
-        expect(r.isDaily).toBe(!!c.daily);
-        if ('days' in c) expect(r.repeatDays ?? null).toEqual(c.days);
-        if (c.warn) expect(r.validation.warnings.map(w => w.code)).toContain(c.warn);
+        expect(r.isDaily, why).toBe(!!c.daily);
+        if ('days' in c) expect(r.repeatDays ?? null, why).toEqual(c.days);
+        if (c.warn) expect(r.validation.warnings.map(w => w.code), why).toContain(c.warn);
     });
 });
 
@@ -86,7 +90,7 @@ describe('structured result', () => {
     it('exposes a stable, versioned schema', () => {
         const r = parseSchedule('내일과 모레 오후 1시에 알람 맞춰줘', now());
         expect(r).toMatchObject({
-            schema_version: '1.0',
+            schema_version: '1.1',
             rules_version: NLP_RULES_VERSION,
             original_text: '내일과 모레 오후 1시에 알람 맞춰줘',
             title: '알람',
