@@ -102,6 +102,23 @@ describe('UI rendering safety', () => {
         expect(document.getElementById('task-list').textContent).toContain('Write report');
         expect(document.getElementById('task-list').textContent).not.toContain('Buy groceries');
     });
+
+    it('exposes the network portal view through navigation', () => {
+        expect(document.querySelectorAll('.nav-btn')).toHaveLength(4);
+        expect(document.querySelectorAll('.swipe-dot')).toHaveLength(4);
+
+        ui.switchTabByIndex(3);
+
+        expect(document.getElementById('view-urls').classList.contains('hidden')).toBe(false);
+        expect(document.getElementById('view-settings').classList.contains('hidden')).toBe(true);
+        expect(document.querySelector('.nav-btn[data-index="3"]').getAttribute('aria-current')).toBe('page');
+    });
+
+    it('translates the network navigation label', () => {
+        i18n.setLang('KR');
+        ui.applyTranslations();
+        expect(document.getElementById('nav-text-network').textContent).toBe('링크 모음');
+    });
 });
 
 describe('countdown alert', () => {
