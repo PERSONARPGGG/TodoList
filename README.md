@@ -2,7 +2,7 @@
 
 CHRONOS는 자연어로 일정을 입력하고 카운트다운, 반복 일정, 캘린더, 생산성 요약, PWA 오프라인 동작을 한 화면에서 관리하는 클라이언트 사이드 일정 앱입니다.
 
-현재 상태: 핵심 기능 구현과 안정화가 완료되었고, 443개 테스트 및 프로덕션 빌드가 통과합니다. 개발 모드에서만 샘플 일정이 생성되며 운영 빌드에는 샘플 데이터가 포함되지 않습니다. 자연어 입력은 다음 주/이번 주 요일과 월·일을 계산하고, 날짜가 빠진 다음 주·다음 달·특정 월 입력은 확인창에서 구체적인 날짜와 시간을 다시 받습니다.
+현재 상태: 핵심 기능 구현과 안정화가 완료되었고, 448개 테스트 및 프로덕션 빌드가 통과합니다. 개발 모드에서만 샘플 일정이 생성되며 운영 빌드에는 샘플 데이터가 포함되지 않습니다. 자연어 입력은 다음 주/이번 주 요일과 월·일을 계산하고, 날짜가 빠진 다음 주·다음 달·특정 월 입력은 확인창에서 구체적인 날짜와 시간을 다시 받습니다.
 
 모바일 만료 알림은 유지형 OS 알림, 반복 진동, `알림 종료` 모달을 사용합니다. 모바일에서는 캘린더 중심 화면과 하단 탭을 사용하고, PC 레이아웃은 기존 우측 탭과 생산성 정보를 유지합니다.
 
@@ -21,7 +21,7 @@ CHRONOS는 자연어로 일정을 입력하고 카운트다운, 반복 일정, �
 ### 🛠 Development
 ```bash
 npm.cmd install
-npm.cmd test                                    # Vitest + jsdom, 현재 443개 테스트
+npm.cmd test                                    # Vitest + jsdom, 현재 448개 테스트
 npm.cmd run build                               # Vite production bundle validation
 ```
 
@@ -69,7 +69,7 @@ js/
 ├─ i18n.js            translator  ── i18n/en.js · ko.js · ja.js
 ├─ ui.js              UI coordinator + shared view state
 ├─ core/   (pure, no DOM)  parser · recurrence · alerts · briefing
-├─ data/   (no DOM)        storage(only localStorage access) · tasks · links · profile · backup
+├─ data/   (no DOM)        storage(only localStorage access) · migrations · tasks · links · profile · backup
 └─ ui/     (one file per screen area)
            tasks · countdown · calendar · intel · links · navigation
            modals · effects · notifications · settings · translate · dom
@@ -99,7 +99,7 @@ Rules enforced by `tests/architecture.test.js`: core/data never touch the DOM or
 - 현재 일정에 존재하는 태그만 노출하는 빠른 태그 필터 지원
 - 설정 화면에서 표준 ICS 캘린더 파일 내보내기 지원
 - 설정 화면에서 ICS 캘린더 가져오기 지원
-- `npm.cmd test` 443개 통과, `npm.cmd run build` 성공
+- `npm.cmd test` 448개 통과, `npm.cmd run build` 성공
 - 일정 목록은 모바일에서도 캘린더 아래에 표시되며 날짜/시간을 누르면 편집창에서 예약 시간이 열림
 - 모호한 자연어 입력은 일정 등록 전에 정확한 날짜·시간을 재확인
 - 완료된 일정은 캘린더 날짜 표시에서 제외되며, 네트워크 샘플 포털은 기본 비활성화
