@@ -25,6 +25,22 @@ export class ModalManager {
                 if (e.target === modal) this.close(modal);
             });
             modal?.addEventListener('keydown', (e) => {
+                if (e.key === 'Tab') {
+                    const focusables = [...modal.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+                        .filter(el => !el.disabled && el.offsetParent !== null);
+                    if (focusables.length) {
+                        const first = focusables[0];
+                        const last = focusables[focusables.length - 1];
+                        if (e.shiftKey && document.activeElement === first) {
+                            e.preventDefault();
+                            last.focus();
+                        } else if (!e.shiftKey && document.activeElement === last) {
+                            e.preventDefault();
+                            first.focus();
+                        }
+                    }
+                    return;
+                }
                 if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing && SUBMIT_BUTTON[id]) {
                     e.preventDefault();
                     $(SUBMIT_BUTTON[id])?.click();
@@ -42,6 +58,7 @@ export class ModalManager {
         clearTimeout(modal._chronosTimer);
         this.lastFocus = document.activeElement;
         modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
         modal._chronosTimer = setTimeout(() => modal.classList.remove('opacity-0'), 10);
         focusEl?.focus();
     }
@@ -50,7 +67,10 @@ export class ModalManager {
         if (!modal || modal.classList.contains('hidden')) return;
         clearTimeout(modal._chronosTimer);
         modal.classList.add('opacity-0');
-        modal._chronosTimer = setTimeout(() => modal.classList.add('hidden'), 150);
+        modal._chronosTimer = setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+        }, 150);
         this.lastFocus?.focus?.();
     }
 

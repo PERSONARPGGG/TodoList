@@ -71,6 +71,29 @@ describe('links', () => {
     });
 });
 
+describe('local data migrations', () => {
+    it('normalizes legacy rows and records the schema version on first boot', () => {
+        localStorage.setItem('chronos_objectives', JSON.stringify([
+            { id: 'same', title: 'valid', time: iso('2026-11-13T15:00:00+09:00') },
+            { id: 'same', title: 'duplicate id', time: iso('2026-11-13T16:00:00+09:00') },
+            { id: 'bad', title: '', time: 'invalid' }
+        ]));
+        localStorage.setItem('chronos_links', JSON.stringify([
+            { id: 'portal', title: 'Docs', category: 'dev', url: 'example.com' },
+            { id: 'portal', title: 'Unsafe', category: 'dev', url: 'javascript:alert(1)' }
+        ]));
+        localStorage.removeItem('chronos_schema_version');
+
+        const migrated = new Store();
+
+        expect(localStorage.getItem('chronos_schema_version')).toBe('1');
+        expect(migrated.getTasks()).toHaveLength(2);
+        expect(new Set(migrated.getTasks().map(task => task.id)).size).toBe(2);
+        expect(migrated.getLinks()).toHaveLength(2);
+        expect(migrated.getLinks()[1].url).toBe('#');
+    });
+});
+
 describe('ordering', () => {
     const unsorted = [
         { id: 'c1', title: 'done-early', time: iso('2026-11-13T15:00:00+09:00'), completed: true, completedAt: iso('2026-11-13T13:00:00+09:00') },

@@ -20,6 +20,10 @@ export class LinksView {
     }
 
     bind() {
+        $('input-link-search')?.addEventListener('input', (event) => {
+            this.ui.state.linkQuery = event.target.value.trim();
+            this.render();
+        });
         document.querySelectorAll('#link-category-filter .filter-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('#link-category-filter .filter-btn').forEach(b => { b.className = FILTER_OFF; });
@@ -54,10 +58,18 @@ export class LinksView {
         $('btn-save-link')?.addEventListener('click', () => {
             const title = $('input-link-title').value.trim();
             const url = $('input-link-url').value.trim();
-            if (!title || !url) return;
+            if (!title || !url) {
+                this.ui.showAlert(i18n.t('validationLinkRequired'));
+                return;
+            }
             const category = $('input-link-cat').value.trim();
-            if (this.editingLinkId) this.store.updateLink(this.editingLinkId, { title, category, url });
-            else this.store.addLink(title, category, url);
+            const saved = this.editingLinkId
+                ? this.store.updateLink(this.editingLinkId, { title, category, url })
+                : this.store.addLink(title, category, url);
+            if (!saved) {
+                this.ui.showAlert(i18n.t('validationLinkInvalidUrl'));
+                return;
+            }
             this.editingLinkId = null;
             this.render();
             this.ui.modals.close(modal);
@@ -69,7 +81,10 @@ export class LinksView {
         if (!list) return;
 
         const category = this.ui.state.linkCategory;
-        const links = this.store.getLinks().filter(l => category === 'ALL' || l.category === category);
+        const query = this.ui.state.linkQuery.toLocaleLowerCase();
+        const links = this.store.getLinks()
+            .filter(l => category === 'ALL' || l.category === category)
+            .filter(l => !query || `${l.title} ${l.url} ${l.category}`.toLocaleLowerCase().includes(query));
 
         if (links.length === 0) {
             list.innerHTML = `

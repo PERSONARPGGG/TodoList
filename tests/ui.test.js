@@ -119,6 +119,27 @@ describe('UI rendering safety', () => {
         ui.applyTranslations();
         expect(document.getElementById('nav-text-network').textContent).toBe('링크 모음');
     });
+
+    it('searches network portals by title, URL, and category', () => {
+        store.addLink('OpenAI', 'AI', 'https://openai.com');
+        store.addLink('Repository', 'DEV', 'https://github.com/example');
+        ui.renderLinks();
+
+        const search = document.getElementById('input-link-search');
+        search.value = 'github';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+
+        expect(document.querySelectorAll('#link-list a[href]')).toHaveLength(1);
+        expect(document.getElementById('link-list').textContent).toContain('Repository');
+        expect(document.getElementById('link-list').textContent).not.toContain('OpenAI');
+    });
+
+    it('shows validation feedback instead of silently ignoring incomplete forms', () => {
+        const alert = vi.spyOn(ui, 'showAlert');
+        document.getElementById('btn-add').click();
+        document.getElementById('btn-save').click();
+        expect(alert).toHaveBeenCalledWith('Enter a task name and target time.');
+    });
 });
 
 describe('countdown alert', () => {

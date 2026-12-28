@@ -280,6 +280,8 @@
                     </div>
 
                     <!-- Categories Filter -->
+                    <label for="input-link-search" class="sr-only">Search links</label>
+                    <input type="search" id="input-link-search" autocomplete="off" class="chronos-input w-full mb-2.5 shrink-0" placeholder="Search links">
                     <div class="flex gap-1.5 mb-2.5 overflow-x-auto no-scrollbar shrink-0" id="link-category-filter">
                         <button class="px-2.5 py-1 text-[10px] font-mono font-bold rounded bg-yellow-400 text-black filter-btn active" data-cat="ALL">ALL</button>
                         <button class="px-2.5 py-1 text-[10px] font-mono font-bold rounded bg-gray-900 text-gray-400 hover:text-white filter-btn" data-cat="DEV">DEV</button>
@@ -307,25 +309,25 @@
         </div>
 
         <!-- Right Edge Tactical Bookmark Tabs -->
-        <nav class="w-14 md:w-16 h-full bg-black border-l border-gray-900 flex flex-col justify-center z-20 shadow-2xl relative shrink-0">
+        <nav aria-label="Primary navigation" class="w-14 md:w-16 h-full bg-black border-l border-gray-900 flex flex-col justify-center z-20 shadow-2xl relative shrink-0">
             <div class="flex flex-col gap-10 items-center h-full justify-center w-full">
                 <!-- Red Tab: Schedule -->
-                <button class="nav-btn active group relative w-full py-4" data-target="view-schedule" data-index="0">
+                <button type="button" class="nav-btn active group relative w-full py-4" data-target="view-schedule" data-index="0" aria-controls="view-schedule" aria-current="page">
                     <span class="vertical-text uppercase tracking-widest text-[11px] font-bold text-gray-500 group-hover:text-red-500 transition-colors" id="nav-text-schedule">Schedule</span>
                     <div class="absolute right-0 top-1/2 -translate-y-1/2 h-14 w-1 bg-red-600 indicator transition-all duration-150"></div>
                 </button>
                 <!-- Blue Tab: Info -->
-                <button class="nav-btn group relative w-full py-4" data-target="view-info" data-index="1">
+                <button type="button" class="nav-btn group relative w-full py-4" data-target="view-info" data-index="1" aria-controls="view-info" aria-current="false">
                     <span class="vertical-text uppercase tracking-widest text-[11px] font-bold text-gray-500 group-hover:text-blue-400 transition-colors" id="nav-text-intel">Intel</span>
                     <div class="absolute right-0 top-1/2 -translate-y-1/2 h-14 w-1 bg-blue-500 opacity-0 indicator transition-all duration-150 scale-y-0"></div>
                 </button>
                 <!-- Green Tab: Settings -->
-                <button class="nav-btn group relative w-full py-4" data-target="view-settings" data-index="2">
+                <button type="button" class="nav-btn group relative w-full py-4" data-target="view-settings" data-index="2" aria-controls="view-settings" aria-current="false">
                     <span class="vertical-text uppercase tracking-widest text-[11px] font-bold text-gray-500 group-hover:text-emerald-400 transition-colors" id="nav-text-settings">Settings</span>
                     <div class="absolute right-0 top-1/2 -translate-y-1/2 h-14 w-1 bg-emerald-400 opacity-0 indicator transition-all duration-150 scale-y-0"></div>
                 </button>
                 <!-- Yellow Tab: Network & Archives -->
-                <button class="nav-btn group relative w-full py-4" data-target="view-urls" data-index="3">
+                <button type="button" class="nav-btn group relative w-full py-4" data-target="view-urls" data-index="3" aria-controls="view-urls" aria-current="false">
                     <span class="vertical-text uppercase tracking-widest text-[11px] font-bold text-gray-500 group-hover:text-yellow-400 transition-colors" id="nav-text-network">Network</span>
                     <div class="absolute right-0 top-1/2 -translate-y-1/2 h-14 w-1 bg-yellow-400 opacity-0 indicator transition-all duration-150 scale-y-0"></div>
                 </button>
@@ -335,7 +337,7 @@
     </main>
 
     <!-- Modal 1: Detailed Add Objective -->
-    <div id="add-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="add-modal" role="dialog" aria-modal="true" aria-labelledby="modal-add-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-md bg-black border border-red-600/70 p-6 shadow-2xl relative rounded-lg">
             <h2 class="text-base font-bold uppercase mb-4 text-white tracking-wider flex items-center gap-2">
                 <span class="text-red-500" aria-hidden="true">▶</span> <span id="modal-add-title">Deploy Detailed Directive</span>
@@ -380,7 +382,7 @@
     </div>
 
     <!-- Modal 2: Custom Delay Time -->
-    <div id="delay-custom-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="delay-custom-modal" role="dialog" aria-modal="true" aria-labelledby="modal-delay-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-sm bg-black border border-yellow-500/60 p-6 shadow-2xl relative rounded-lg">
             <h3 class="text-sm font-bold uppercase mb-4 text-yellow-400 tracking-wider" id="modal-delay-title">Tactical Reschedule</h3>
             <p class="text-xs text-gray-400 mb-3" id="modal-delay-sub">Postpone target by specified minutes:</p>
@@ -396,7 +398,7 @@
     </div>
 
     <!-- Modal 3: Add Network Portal -->
-    <div id="add-link-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="add-link-modal" role="dialog" aria-modal="true" aria-labelledby="modal-portal-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-md bg-black border border-yellow-500/60 p-6 shadow-2xl relative rounded-lg">
             <h3 class="text-sm font-bold uppercase mb-4 text-yellow-400 tracking-wider" id="modal-portal-title">Register Network Portal</h3>
             <div class="space-y-3">
@@ -415,7 +417,7 @@
     </div>
 
     <!-- Modal 4: Edit Goal Directive -->
-    <div id="edit-goal-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="edit-goal-modal" role="dialog" aria-modal="true" aria-labelledby="edit-goal-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-md bg-black border border-blue-500/60 p-6 shadow-2xl relative rounded-lg">
             <h3 id="edit-goal-title" class="text-sm font-bold uppercase mb-4 text-blue-400 tracking-wider">Update Directive</h3>
             <textarea id="input-goal-text" rows="3" class="chronos-modal-input resize-none"></textarea>
@@ -427,7 +429,7 @@
     </div>
 
     <!-- System Alert: replaces browser-native alert dialogs with the CHRONOS visual system. -->
-    <div id="system-alert-modal" role="dialog" aria-modal="true" aria-labelledby="system-alert-title" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="system-alert-modal" role="dialog" aria-modal="true" aria-labelledby="system-alert-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-sm bg-black border border-red-500/70 p-5 shadow-2xl relative rounded-lg system-alert-card">
             <div class="flex items-center gap-2 mb-3">
                 <span class="text-red-500 font-mono" aria-hidden="true">⚠</span>
@@ -440,7 +442,7 @@
         </div>
     </div>
 
-    <div id="quick-clarification-modal" role="dialog" aria-modal="true" aria-labelledby="quick-clarification-title" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="quick-clarification-modal" role="dialog" aria-modal="true" aria-labelledby="quick-clarification-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-sm bg-black border border-blue-500/70 p-5 shadow-2xl relative rounded-lg system-alert-card">
             <div class="flex items-center gap-2 mb-3">
                 <span class="text-blue-400 font-mono" aria-hidden="true">?</span>
@@ -455,7 +457,7 @@
         </div>
     </div>
 
-    <div id="clear-completed-modal" role="dialog" aria-modal="true" aria-labelledby="clear-completed-title" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
+    <div id="clear-completed-modal" role="dialog" aria-modal="true" aria-labelledby="clear-completed-title" aria-hidden="true" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-150 p-4">
         <div class="w-full max-w-sm bg-black border border-yellow-500/70 p-5 shadow-2xl relative rounded-lg system-alert-card">
             <div class="flex items-center gap-2 mb-3">
                 <span class="text-yellow-400 font-mono" aria-hidden="true">⚠</span>

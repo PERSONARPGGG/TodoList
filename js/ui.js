@@ -43,6 +43,7 @@ export class UI {
             taskTag: '',                // Case-insensitive tag filter
             selectedDate: null,         // Date | null (calendar day filter)
             linkCategory: 'ALL',
+            linkQuery: '',              // Case-insensitive title / URL search
             calYear: now.getFullYear(),
             calMonth: now.getMonth()
         };

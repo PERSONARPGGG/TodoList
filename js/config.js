@@ -3,6 +3,7 @@
  * Every localStorage key lives here so modules can never collide on a key name.
  */
 export const APP_VERSION = '0.6.0';
+export const DATA_SCHEMA_VERSION = 1;
 
 export const STORAGE_KEYS = Object.freeze({
     tasks: 'chronos_objectives',
@@ -12,7 +13,8 @@ export const STORAGE_KEYS = Object.freeze({
     lang: 'chronos_lang',
     alerted: 'chronos_alerted',
     briefingSent: 'chronos_briefing_sent',
-    seeded: 'chronos_seeded'
+    seeded: 'chronos_seeded',
+    schemaVersion: 'chronos_schema_version'
 });
 
 export const TASK_TYPES = Object.freeze(['critical', 'normal', 'low']);

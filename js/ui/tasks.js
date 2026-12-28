@@ -161,7 +161,10 @@ export class TaskListView {
         $('btn-save')?.addEventListener('click', () => {
             const title = $('input-task').value.trim();
             const time = $('input-time').value;
-            if (!title || !time) return;
+            if (!title || !time) {
+                this.ui.showAlert(i18n.t('validationTaskRequired'));
+                return;
+            }
             const patch = {
                 title,
                 time: new Date(time).toISOString(),
@@ -169,8 +172,11 @@ export class TaskListView {
                 isDaily: $('input-is-daily').checked,
                 tags: normalizeTags($('input-task-tags').value)
             };
-            if (this.editingTaskId) this.store.updateTask(this.editingTaskId, patch);
-            else this.store.addTask(patch);
+            const saved = this.editingTaskId ? this.store.updateTask(this.editingTaskId, patch) : this.store.addTask(patch);
+            if (!saved) {
+                this.ui.showAlert(i18n.t('validationTaskRequired'));
+                return;
+            }
             this.editingTaskId = null;
             this.ui.refresh();
             this.ui.modals.close(modal);

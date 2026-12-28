@@ -55,6 +55,8 @@ export function applyStaticTranslations() {
     if (quickInput) quickInput.placeholder = i18n.t('quickPlaceholder');
     const taskSearch = $('input-task-search');
     if (taskSearch) taskSearch.placeholder = i18n.t('taskSearchPlaceholder');
+    const linkSearch = $('input-link-search');
+    if (linkSearch) linkSearch.placeholder = i18n.t('linkSearchPlaceholder');
     const clarificationInput = $('input-quick-clarification');
     if (clarificationInput) clarificationInput.placeholder = i18n.t('quickClarificationPlaceholder');
 

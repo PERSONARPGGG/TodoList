@@ -19,11 +19,13 @@ import { LinkRepository } from './data/links.js';
 import { GoalRepository, SettingsRepository } from './data/profile.js';
 import { exportAll, importAll } from './data/backup.js';
 import { buildIcs, parseIcs } from './data/ics.js';
+import { migrateStorage } from './data/migrations.js';
 
 export { APP_VERSION };
 
 export class Store {
     constructor() {
+        migrateStorage();
         this.repos = {
             tasks: new TaskRepository(),
             links: new LinkRepository(),

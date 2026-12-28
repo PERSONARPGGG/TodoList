@@ -48,6 +48,7 @@ const ASSETS = [
     './js/core/nlp/title.js',
     './js/data/backup.js',
     './js/data/links.js',
+    './js/data/migrations.js',
     './js/data/ics.js',
     './js/data/profile.js',
     './js/data/storage.js',
