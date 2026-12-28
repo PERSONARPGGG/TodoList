@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chronos-v0.6.0'; // keep in sync with js/config.js APP_VERSION (checked by tests)
+const CACHE_NAME = 'chronos-v0.6.1'; // keep in sync with js/config.js APP_VERSION (checked by tests)
 const ASSETS = [
     './',
     './index.html',
@@ -106,6 +106,21 @@ self.addEventListener('fetch', event => {
             .catch(() => caches.match(req, { ignoreSearch: true })
                 .then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
     );
+});
+
+// Remote push is optional today, but the worker is ready for a provider such as
+// OneSignal, Firebase Cloud Messaging, or a VAPID Web Push backend.
+self.addEventListener('push', event => {
+    let data = {};
+    try { data = event.data?.json() ?? {}; } catch { data = { body: event.data?.text() ?? '' }; }
+    event.waitUntil(self.registration.showNotification(data.title ?? 'CHRONOS', {
+        body: data.body ?? '',
+        icon: data.icon ?? './icon.svg',
+        badge: data.badge ?? './icon.svg',
+        tag: data.tag ?? 'chronos-remote-alert',
+        requireInteraction: data.requireInteraction ?? true,
+        data: data.data ?? {}
+    }));
 });
 
 // Focus (or open) the app when a CHRONOS notification is tapped.

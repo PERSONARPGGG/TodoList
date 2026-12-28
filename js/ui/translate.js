@@ -20,7 +20,7 @@ export const TEXT_BINDINGS = [
     ['btn-edit-short-goal', 'btnEdit'], ['btn-edit-long-goal', 'btnEdit'],
     ['label-backup-title', 'backupTitle'], ['btn-export-json', 'btnExport'], ['btn-import-json-trigger', 'btnRestore'], ['btn-export-ics', 'exportIcs'], ['btn-import-ics-trigger', 'importIcs'],
     ['label-net-title', 'netTitle'], ['btn-add-link', 'btnAddPortal'],
-    ['label-settings-title', 'settingsTitle'], ['label-notify-settings', 'notifySettings'], ['label-briefing-enabled', 'briefingEnabled'], ['label-briefing-time', 'briefingTime'], ['label-notify-before', 'notifyBefore'], ['btn-save-settings', 'saveSettings'], ['label-backup-title', 'backupTitle'], ['label-backup-sub', 'backupSub'], ['label-install-title', 'installTitle'], ['label-install-sub', 'installSub'],
+    ['label-settings-title', 'settingsTitle'], ['label-notify-settings', 'notifySettings'], ['label-notify-limit', 'notifyLimit'], ['label-briefing-enabled', 'briefingEnabled'], ['label-briefing-time', 'briefingTime'], ['label-notify-before', 'notifyBefore'], ['btn-save-settings', 'saveSettings'], ['label-backup-title', 'backupTitle'], ['label-backup-sub', 'backupSub'], ['label-install-title', 'installTitle'], ['label-install-sub', 'installSub'],
     ['nav-text-schedule', 'navSchedule'], ['nav-text-intel', 'navIntel'], ['nav-text-settings', 'navSettings'], ['nav-text-network', 'navNetwork'],
     ['label-install-app', 'installApp'],
     ['modal-add-title', 'modalAddTitle'], ['label-modal-title', 'labelTitle'], ['label-modal-target', 'labelTarget'],

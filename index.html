@@ -230,12 +230,17 @@
                 <section id="view-settings" class="flex-1 overflow-y-auto pb-14 no-scrollbar view-section hidden flex flex-col">
                     <div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-900 shrink-0">
                         <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-400" id="label-settings-title">Settings</h3>
-                        <span class="text-[10px] font-mono text-gray-500" id="settings-version">v0.6.0</span>
+                        <span class="text-[10px] font-mono text-gray-500" id="settings-version">v0.6.1</span>
                     </div>
                     <div class="space-y-3">
                         <div class="p-3 bg-gray-950 border border-gray-900 rounded space-y-3">
                             <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400" id="label-notify-settings">Notifications</h4>
-                            <button id="btn-settings-notify" class="persona-btn text-[10px] py-1.5 px-3">ENABLE NOTIFICATIONS</button>
+                            <div id="notification-diagnostics" class="text-[10px] leading-relaxed text-gray-500" aria-live="polite">Checking notification readiness...</div>
+                            <div class="flex gap-2">
+                                <button id="btn-settings-notify" class="persona-btn text-[10px] py-1.5 px-3 flex-1">ENABLE NOTIFICATIONS</button>
+                                <button id="btn-test-notify" class="persona-btn btn-blue text-[10px] py-1.5 px-3 flex-1">SEND TEST</button>
+                            </div>
+                            <p class="text-[10px] leading-relaxed text-gray-600" id="label-notify-limit">For exact alerts after the app is force-closed, connect a remote push provider. Local reminders work while CHRONOS is open or installed in the background.</p>
                             <label class="flex items-center justify-between gap-3 text-xs text-gray-300">
                                 <span id="label-briefing-enabled">Daily briefing</span>
                                 <input id="input-daily-briefing" type="checkbox" class="accent-emerald-500 w-4 h-4">
@@ -471,6 +476,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/main.js?v=0.6.0"></script>
+    <script type="module" src="js/main.js?v=0.6.1"></script>
 </body>
 </html>

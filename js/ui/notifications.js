@@ -51,6 +51,45 @@ export function showNotification(title, options) {
         .catch(fallback);
 }
 
+function isStandaloneApp() {
+    return window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+
+/** Report the browser capabilities used by local notifications. */
+export async function getNotificationDiagnostics() {
+    const supported = 'Notification' in window;
+    const host = window.location?.hostname;
+    const secure = window.isSecureContext ?? (window.location?.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1');
+    const serviceWorkerSupported = 'serviceWorker' in navigator;
+    let serviceWorkerReady = false;
+
+    if (serviceWorkerSupported && navigator.serviceWorker.getRegistration) {
+        try {
+            serviceWorkerReady = !!await navigator.serviceWorker.getRegistration();
+        } catch (error) {
+            console.warn('Notification diagnostics failed', error);
+        }
+    }
+
+    return {
+        supported,
+        permission: supported ? Notification.permission : 'unsupported',
+        secure,
+        serviceWorkerSupported,
+        serviceWorkerReady,
+        installed: isStandaloneApp()
+    };
+}
+
+export async function sendTestNotification() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    showNotification(i18n.t('notifyTestTitle'), {
+        body: i18n.t('notifyTestBody'),
+        tag: 'chronos-notification-test'
+    });
+    return true;
+}
+
 /** Deliver a due alert (minutesLeft = null) or a heads-up alert. */
 export function deliverAlert(title, minutesLeft = null) {
     const pre = minutesLeft !== null && minutesLeft !== undefined;

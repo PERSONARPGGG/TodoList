@@ -2,7 +2,7 @@
  * Single source of truth for app-wide constants.
  * Every localStorage key lives here so modules can never collide on a key name.
  */
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 export const DATA_SCHEMA_VERSION = 1;
 
 export const STORAGE_KEYS = Object.freeze({

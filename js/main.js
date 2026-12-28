@@ -19,6 +19,7 @@ export class ChronosApp {
         this.onVisibilityChange = () => {
             if (document.visibilityState === 'visible') this.ui.refresh();
         };
+        this.onPageShow = () => this.ui.refresh();
     }
 
     start() {
@@ -30,6 +31,8 @@ export class ChronosApp {
         // Timers are throttled in background tabs; resync immediately when the user returns.
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
         document.addEventListener('visibilitychange', this.onVisibilityChange);
+        window.removeEventListener('pageshow', this.onPageShow);
+        window.addEventListener('pageshow', this.onPageShow);
         return this;
     }
 
@@ -93,6 +96,7 @@ export class ChronosApp {
         clearInterval(this.timerInterval);
         this.timerInterval = null;
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        window.removeEventListener('pageshow', this.onPageShow);
     }
 }
 

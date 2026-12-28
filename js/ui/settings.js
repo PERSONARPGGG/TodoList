@@ -2,7 +2,7 @@
 import { i18n } from '../i18n.js';
 import { isValidBriefingTime } from '../core/briefing.js';
 import { $, setText } from './dom.js';
-import { requestPermission } from './notifications.js';
+import { getNotificationDiagnostics, requestPermission, sendTestNotification } from './notifications.js';
 import { APP_VERSION } from '../config.js';
 
 export class SettingsView {
@@ -14,7 +14,14 @@ export class SettingsView {
 
     bind() {
         $('btn-save-settings')?.addEventListener('click', () => this.save());
-        $('btn-settings-notify')?.addEventListener('click', () => requestPermission(message => this.ui.showAlert(message)));
+        $('btn-settings-notify')?.addEventListener('click', async () => {
+            await requestPermission(message => this.ui.showAlert(message));
+            this.renderNotificationDiagnostics();
+        });
+        $('btn-test-notify')?.addEventListener('click', async () => {
+            const sent = await sendTestNotification();
+            if (!sent) this.ui.showAlert(i18n.t('notifyTestUnavailable'));
+        });
 
         $('btn-export-json')?.addEventListener('click', () => {
             const blob = new Blob([this.store.exportAllData()], { type: 'application/json' });
@@ -90,6 +97,22 @@ export class SettingsView {
         if (time) time.value = settings.dailyBriefingTime || '08:00';
         if (lead) lead.value = String(settings.notifyBeforeMinutes ?? 10);
         setText('settings-version', `v${APP_VERSION}`);
+        this.renderNotificationDiagnostics();
+    }
+
+    async renderNotificationDiagnostics() {
+        const output = $('notification-diagnostics');
+        if (!output) return;
+        const status = await getNotificationDiagnostics();
+        const parts = [];
+        if (!status.supported) parts.push(i18n.t('notifyDiagnosticUnsupported'));
+        else if (status.permission === 'granted') parts.push(i18n.t('notifyDiagnosticPermission'));
+        else if (status.permission === 'denied') parts.push(i18n.t('notifyDiagnosticBlocked'));
+        else parts.push(i18n.t('notifyDiagnosticPermissionNeeded'));
+        parts.push(status.secure ? i18n.t('notifyDiagnosticSecure') : i18n.t('notifyDiagnosticInsecure'));
+        parts.push(status.serviceWorkerReady ? i18n.t('notifyDiagnosticWorkerReady') : i18n.t('notifyDiagnosticWorkerPending'));
+        if (status.installed) parts.push(i18n.t('notifyDiagnosticInstalled'));
+        output.textContent = parts.join(' · ');
     }
 
     save() {
